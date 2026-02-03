@@ -1,0 +1,54 @@
+{
+  "features": [
+    {
+      "libelle": "Tableau de bord et analytique",
+      "montant": 3500,
+      "obligatoire": true
+    },
+    {
+      "libelle": "Gestion complète des clients",
+      "montant": 2800,
+      "obligatoire": true
+    },
+    {
+      "libelle": "Centralisation des demandes avec IA",
+      "montant": 4200,
+      "obligatoire": true
+    },
+    {
+      "libelle": "Module recettes et production",
+      "montant": 3200,
+      "obligatoire": true
+    },
+    {
+      "libelle": "Inventaire et traçabilité HACCP",
+      "montant": 3800,
+      "obligatoire": true
+    },
+    {
+      "libelle": "Gestion des événements",
+      "montant": 2500,
+      "obligatoire": false
+    },
+    {
+      "libelle": "Portail B2B et commandes en ligne",
+      "montant": 3500,
+      "obligatoire": false
+    },
+    {
+      "libelle": "Intégration QuickBooks",
+      "montant": 2800,
+      "obligatoire": false
+    },
+    {
+      "libelle": "Gestion des employés et horodateurs",
+      "montant": 2200,
+      "obligatoire": false
+    },
+    {
+      "libelle": "Module fournisseurs",
+      "montant": 1800,
+      "obligatoire": false
+    }
+  ]
+}

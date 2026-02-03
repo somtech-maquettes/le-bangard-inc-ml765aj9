@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maquette</title>
+
+  <!-- Google Fonts selon le Design Brief -->
+  <link href="https://fonts.googleapis.com/css2?family=Quattrocento:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS (pour cartes si nécessaire) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Polices du Design Brief */
+    .font-display { font-family: 'Quattrocento', serif; }
+    .font-body { font-family: 'Quattrocento', sans-serif; }
+
+    /* Appliquer la police body par défaut */
+    body { font-family: 'Quattrocento', sans-serif; }
+
+    /* Animation de base pour les entrées */
+    @keyframes fade-in-up {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in-up {
+      animation: fade-in-up 0.5s ease-out forwards;
+      opacity: 0;
+    }
+
+    /* Animation de fade simple */
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade-in {
+      animation: fade-in 0.3s ease-out forwards;
+    }
+
+    /* Animation scale */
+    @keyframes scale-in {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-scale-in {
+      animation: scale-in 0.3s ease-out forwards;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- CHARGEMENT SÉQUENTIEL DES CDN - NE PAS MODIFIER -->
+  <script>
+    (function() {
+      var scripts = [
+        'https://unpkg.com/react@18/umd/react.production.min.js',
+        'https://unpkg.com/react-dom@18/umd/react-dom.production.min.js',
+        'https://unpkg.com/prop-types@15/prop-types.min.js',
+        'https://unpkg.com/recharts@2.12.7/umd/Recharts.js',
+        'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+        'https://unpkg.com/@babel/standalone/babel.min.js'
+      ];
+      var index = 0;
+      function loadNext() {
+        if (index >= scripts.length) {
+          if (typeof Babel !== 'undefined' && Babel.transformScriptTags) {
+            Babel.transformScriptTags();
+          }
+          return;
+        }
+        var script = document.createElement('script');
+        script.src = scripts[index];
+        script.onload = function() { index++; loadNext(); };
+        script.onerror = function() { console.error('Erreur CDN: ' + scripts[index]); };
+        document.body.appendChild(script);
+      }
+      loadNext();
+    })();
+  </script>
+
+  <script type="text/babel">
+    // OBLIGATOIRE: Destructurer Recharts (NE PAS SUPPRIMER)
+    const { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area,
+            XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } = Recharts;
+
+    // ============================================================
+    // Application Le Bangard Inc. - Système de gestion pour traiteur
+    // ============================================================
+
+    // ============================================================
+    // DONNÉES MOCKÉES
+    // ============================================================
+
+    // Clients
+    const mockClients = [
+      { id: 1, nom: "Restaurant L'Érable", email: "info@lerable.ca", telephone: "514-555-0123", adresse: "123 rue St-Jacques, Montréal", type: "B2B", creditLimite: 5000, totalAchats: 45780, statut: "Actif", allergens: ["Noix", "Gluten"] },
+      { id: 2, nom: "Hôtel Château Laurier", email: "events@chateaulaurier.ca", telephone: "514-555-0456", adresse: "456 boul. René-Lévesque", type: "B2B", creditLimite: 10000, totalAchats: 123450, statut: "Actif" },
+      { id: 3, nom: "Jean Tremblay", email: "jean.tremblay@gmail.com", telephone: "514-555-0789", adresse: "789 av. Mont-Royal", type: "B2C", totalAchats: 2340, statut: "Actif" },
+      { id: 4, nom: "Marie Lavoie", email: "marie.lavoie@outlook.com", telephone: "514-555-0234", adresse: "234 rue Sherbrooke", type: "B2C", totalAchats: 5670, statut: "Actif", allergens: ["Arachides"] },
+      { id: 5, nom: "Bureau Desjardins", email: "evenements@desjardins.com", telephone: "514-555-0567", adresse: "567 rue de la Gauchetière", type: "B2B", creditLimite: 15000, totalAchats: 89340, statut: "Actif" },
+      { id: 6, nom: "Sophie Bouchard", email: "sophie.b@hotmail.com", telephone: "514-555-0890", adresse: "890 rue St-Denis", type: "B2C", totalAchats: 1890, statut: "Actif" },
+      { id: 7, nom: "Centre des congrès", email: "booking@centrecongres.ca", telephone: "514-555-0345", adresse: "345 rue St-Antoine", type: "B2B", creditLimite: 20000, totalAchats: 234560, statut: "VIP" }
+    ];
+
+    // Commandes
+    const mockCommandes = [
+      { id: 101, clientId: 1, clientNom: "Restaurant L'Érable", date: "2024-02-01", statut: "Livrée", montant: 1250, items: 25, type: "Livraison" },
+      { id: 102, clientId: 1, clientNom: "Restaurant L'Érable", date: "2024-01-28", statut: "En préparation", montant: 890, items: 18, type: "Livraison" },
+      { id: 103, clientId: 2, clientNom: "Hôtel Château Laurier", date: "2024-01-30", statut: "Confirmée", montant: 3450, items: 120, type: "Service" },
+      { id: 104, clientId: 3, clientNom: "Jean Tremblay", date: "2024-01-29", statut: "Livrée", montant: 234, items: 5, type: "Ramassage" },
+      { id: 105, clientId: 5, clientNom: "Bureau Desjardins", date: "2024-02-02", statut: "En attente", montant: 5670, items: 200, type: "Service" },
+      { id: 106, clientId: 7, clientNom: "Centre des congrès", date: "2024-02-05", statut: "Confirmée", montant: 12340, items: 500, type: "Service" }
+    ];
+
+    // Articles de commande
+    const mockArticlesCommande = [
+      { id: 1001, commandeId: 101, nom: "Boîte à lunch végétarienne", quantite: 10, prixUnitaire: 45, total: 450 },
+      { id: 1002, commandeId: 101, nom: "Boîte à lunch poulet grillé", quantite: 15, prixUnitaire: 50, total: 750 },
+      { id: 1003, commandeId: 102, nom: "Plateau de sandwichs assortis", quantite: 5, prixUnitaire: 85, total: 425 },
+      { id: 1004, commandeId: 102, nom: "Salade César", quantite: 8, prixUnitaire: 35, total: 280 },
+      { id: 1005, commandeId: 102, nom: "Plateau de fruits", quantite: 3, prixUnitaire: 65, total: 195 }
+    ];
+
+    // Demandes/Soumissions
+    const mockDemandes = [
+      { id: 201, source: "Email", date: "2024-02-03T09:15", client: "Nouveau client - Banque Nationale", type: "Soumission", statut: "Nouvelle", priorite: "Haute", sujet: "Cocktail dînatoire 150 personnes - 15 mars", assigne: null },
+      { id: 202, source: "Téléphone", date: "2024-02-02T14:30", client: "Restaurant L'Érable", type: "Commande", statut: "En traitement", priorite: "Normale", sujet: "Commande hebdomadaire", assigne: "Pierre Gagnon" },
+      { id: 203, source: "Web", date: "2024-02-01T11:45", client: "Marie Lavoie", type: "Information", statut: "Fermée", priorite: "Basse", sujet: "Question sur allergènes", assigne: "Sophie Martin" },
+      { id: 204, source: "Email", date: "2024-02-03T08:00", client: "Centre des congrès", type: "Soumission", statut: "En attente client", priorite: "Haute", sujet: "Événement corporatif 500 personnes", assigne: "Pierre Gagnon" }
+    ];
+
+    // Recettes
+    const mockRecettes = [
+      { id: 301, nom: "Boîte à lunch végétarienne", categorie: "Plats principaux", cout: 12.50, prix: 45, marge: 72, portions: 1, temps: 15, allergens: ["Gluten", "Soja"] },
+      { id: 302, nom: "Plateau de sandwichs assortis", categorie: "Plateaux", cout: 25.00, prix: 85, marge: 71, portions: 10, temps: 30, allergens: ["Gluten", "Œufs", "Lait"] },
+      { id: 303, nom: "Salade César", categorie: "Salades", cout: 8.75, prix: 35, marge: 75, portions: 1, temps: 10, allergens: ["Lait", "Poisson", "Gluten"] },
+      { id: 304, nom: "Canapés au saumon fumé", categorie: "Canapés", cout: 2.10, prix: 6.50, marge: 68, portions: 1, temps: 5, allergens: ["Poisson", "Gluten", "Lait"] }
+    ];
+
+    // Inventaire
+    const mockInventaire = [
+      { id: 401, nom: "Farine tout usage", sku: "ING-FAR-001", categorie: "Ingrédients secs", stock: 45, unite: "kg", seuil: 20, fournisseur: "Metro", prixUnitaire: 0.90, lot: "LOT-2024-0125", expiration: "2024-12-01" },
+      { id: 402, nom: "Poulet poitrine", sku: "ING-POU-001", categorie: "Viandes", stock: 23.5, unite: "kg", seuil: 10, fournisseur: "Boucherie Gagnon", prixUnitaire: 12.50, lot: "LOT-2024-0201", expiration: "2024-02-08" },
+      { id: 403, nom: "Tomates fraîches", sku: "ING-TOM-001", categorie: "Légumes", stock: 15.2, unite: "kg", seuil: 5, fournisseur: "Marché Central", prixUnitaire: 3.20, lot: "LOT-2024-0202", expiration: "2024-02-10" },
+      { id: 404, nom: "Huile d'olive", sku: "ING-HUI-001", categorie: "Huiles", stock: 12, unite: "L", seuil: 5, fournisseur: "Import Italie", prixUnitaire: 8.50, lot: "LOT-2023-1215", expiration: "2025-06-01" }
+    ];
+
+    // Événements
+    const mockEvenements = [
+      { id: 501, clientId: 7, nom: "Conférence annuelle Tech", date: "2024-02-15", heure: "12:00", lieu: "Centre des congrès", convives: 500, statut: "Confirmé", type: "Service complet", responsable: "Pierre Gagnon", montant: 25000 },
+      { id: 502, clientId: 2, nom: "Mariage Dubois-Tremblay", date: "2024-02-20", heure: "18:00", lieu: "Hôtel Château Laurier", convives: 150, statut: "En planification", type: "Service complet", responsable: "Sophie Martin", montant: 8500 },
+      { id: 503, clientId: 5, nom: "Réunion conseil administration", date: "2024-02-08", heure: "11:30", lieu: "Bureau Desjardins", convives: 25, statut: "Confirmé", type: "Livraison", responsable: "Pierre Gagnon", montant: 1250 }
+    ];
+
+    // Employés
+    const mockEmployes = [
+      { id: 601, nom: "Pierre Gagnon", poste: "Chef cuisinier", telephone: "514-555-1111", email: "pierre.g@lebangard.com", tauxHoraire: 35, statut: "Actif" },
+      { id: 602, nom: "Sophie Martin", poste: "Gestionnaire", telephone: "514-555-2222", email: "sophie.m@lebangard.com", tauxHoraire: 30, statut: "Actif" },
+      { id: 603, nom: "Marc Leblanc", poste: "Cuisinier", telephone: "514-555-3333", email: "marc.l@lebangard.com", tauxHoraire: 25, statut: "Actif" },
+      { id: 604, nom: "Julie Bergeron", poste: "Aide-cuisine", telephone: "514-555-4444", email: "julie.b@lebangard.com", tauxHoraire: 20, statut: "Actif" }
+    ];
+
+    // Fournisseurs
+    const mockFournisseurs = [
+      { id: 701, nom: "Metro Plus", contact: "Jean Côté", telephone: "514-555-5555", email: "commandes@metroplus.ca", conditions: "Net 30", categorie: "Général" },
+      { id: 702, nom: "Boucherie Gagnon", contact: "Robert Gagnon", telephone: "514-555-6666", email: "info@boucheriegagnon.ca", conditions: "Net 15", categorie: "Viandes" },
+      { id: 703, nom: "Import Italie", contact: "Maria Romano", telephone: "514-555-7777", email: "orders@importitalie.ca", conditions: "Net 30", categorie: "Spécialités" },
+      { id: 704, nom: "Marché Central", contact: "Paul Tremblay", telephone: "514-555-8888", email: "info@marchecentral.ca", conditions: "COD", categorie: "Fruits/Légumes" }
+    ];
+
+    // Graphiques mockés
+    const revenusData = [
+      { mois: 'Oct', revenus: 45000 },
+      { mois: 'Nov', revenus: 52000 },
+      { mois: 'Déc', revenus: 78000 },
+      { mois: 'Jan', revenus: 42000 },
+      { mois: 'Fév', revenus: 48000 }
+    ];
+
+    const categoriesData = [
+      { name: 'Événements', value: 45, color: '#666666' },
+      { name: 'B2B Récurrent', value: 35, color: '#333333' },
+      { name: 'Commandes ponctuelles', value: 20, color: '#999999' }
+    ];
+
+    // ============================================================
+    // COMPOSANTS UI
+    // ============================================================
+
+    // Bouton Back/Retour
+    function BackButton({ onClick, label = "Retour" }) {
+      return (
+        <button
+          onClick={onClick}
+          className="flex items-center gap-2 text-gray-400 hover:text-gray-100 transition-colors mb-6 group"
+        >
+          <svg className="w-5 h-5 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          <span className="font-display">{label}</span>
+        </button>
+      );
+    }
+
+    // Card Component
+    function Card({ children, className = "" }) {
+      return (
+        <div className={`bg-gray-800 rounded-lg border border-gray-700 shadow-xl ${className}`}>
+          {children}
+        </div>
+      );
+    }
+
+    // Button Component
+    function Button({ children, onClick, variant = "primary", className = "", disabled = false }) {
+      const variants = {
+        primary: "bg-[#000000] hover:bg-gray-900 text-white border border-gray-700",
+        secondary: "bg-gray-700 hover:bg-gray-600 text-gray-100",
+        outline: "border-2 border-gray-600 hover:border-gray-500 text-gray-100",
+        ghost: "hover:bg-gray-800 text-gray-300 hover:text-gray-100"
+      };
+
+      return (
+        <button
+          onClick={onClick}
+          disabled={disabled}
+          className={`px-6 py-2.5 rounded-lg font-medium transition-all duration-200 transform hover:scale-105 font-display ${variants[variant]} ${className} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+        >
+          {children}
+        </button>
+      );
+    }
+
+    // Badge Component
+    function Badge({ children, variant = "default" }) {
+      const variants = {
+        default: "bg-gray-700 text-gray-200",
+        success: "bg-green-900/50 text-green-400 border border-green-800",
+        warning: "bg-yellow-900/50 text-yellow-400 border border-yellow-800",
+        error: "bg-red-900/50 text-red-400 border border-red-800",
+        info: "bg-blue-900/50 text-blue-400 border border-blue-800"
+      };
+
+      return (
+        <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${variants[variant]}`}>
+          {children}
+        </span>
+      );
+    }
+
+    // Input Component
+    function Input({ label, value, onChange, type = "text", placeholder = "", required = false }) {
+      return (
+        <div>
+          {label && (
+            <label className="block text-sm font-medium text-gray-300 mb-2 font-display">
+              {label} {required && <span className="text-red-400">*</span>}
+            </label>
+          )}
+          <input
+            type={type}
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder}
+            required={required}
+            className="w-full px-4 py-2.5 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-500 focus:ring-2 focus:ring-[#000000] focus:border-transparent transition-all"
+          />
+        </div>
+      );
+    }
+
+    // Select Component
+    function Select({ label, value, onChange, options, required = false }) {
+      return (
+        <div>
+          {label && (
+            <label className="block text-sm font-medium text-gray-300 mb-2 font-display">
+              {label} {required && <span className="text-red-400">*</span>}
+            </label>
+          )}
+          <select
+            value={value}
+            onChange={onChange}
+            required={required}
+            className="w-full px-4 py-2.5 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 focus:ring-2 focus:ring-[#000000] focus:border-transparent transition-all"
+          >
+            <option value="">Sélectionner...</option>
+            {options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+    }
+
+    // Modal Component
+    function Modal({ isOpen, onClose, title, children }) {
+      if (!isOpen) return null;
+
+      return (
+        <div className="fixed inset-0 z-50 overflow-y-auto">
+          <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center">
+            <div
+              className="fixed inset-0 bg-black/75 transition-opacity animate-fade-in"
+              onClick={onClose}
+            />
+            <div className="inline-block w-full max-w-2xl p-8 my-8 text-left align-middle transition-all transform bg-gray-800 shadow-2xl rounded-xl animate-scale-in relative border border-gray-700">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-2xl font-bold text-gray-100 font-display">{title}</h3>
+                <button
+                  onClick={onClose}
+                  className="text-gray-400 hover:text-gray-100 transition-colors"
+                >
+                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              {children}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================
+    // COMPOSANTS MÉTIER
+    // ============================================================
+
+    // Dashboard Component
+    function Dashboard() {
+      return (
+        <div className="space-y-8">
+          {/* Header */}
+          <div className="animate-fade-in-up">
+            <h1 className="text-3xl font-bold text-gray-100 mb-2 font-display">Tableau de bord</h1>
+            <p className="text-gray-400">Vue d'ensemble de vos opérations</p>
+          </div>
+
+          {/* KPIs */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <Card className="p-6 hover:shadow-2xl transition-shadow animate-fade-in-up" style={{animationDelay: '100ms'}}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-gray-400 text-sm font-medium">Revenus du mois</span>
+                <svg className="w-5 h-5 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                </svg>
+              </div>
+              <div className="text-3xl font-bold text-gray-100 mb-1 font-display">48 350 $</div>
+              <div className="text-sm text-green-400">+12% vs mois dernier</div>
+            </Card>
+
+            <Card className="p-6 hover:shadow-2xl transition-shadow animate-fade-in-up" style={{animationDelay: '200ms'}}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-gray-400 text-sm font-medium">Commandes actives</span>
+                <svg className="w-5 h-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+              </div>
+              <div className="text-3xl font-bold text-gray-100 mb-1 font-display">24</div>
+              <div className="text-sm text-gray-400">6 à livrer aujourd'hui</div>
+            </Card>
+
+            <Card className="p-6 hover:shadow-2xl transition-shadow animate-fade-in-up" style={{animationDelay: '300ms'}}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-gray-400 text-sm font-medium">Taux conversion</span>
+                <svg className="w-5 h-5 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+              </div>
+              <div className="text-3xl font-bold text-gray-100 mb-1 font-display">42%</div>
+              <div className="text-sm text-yellow-400">Soumissions → Commandes</div>
+            </Card>
+
+            <Card className="p-6 hover:shadow-2xl transition-shadow animate-fade-in-up" style={{animationDelay: '400ms'}}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-gray-400 text-sm font-medium">Inventaire critique</span>
+                <svg className="w-5 h-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <div className="text-3xl font-bold text-gray-100 mb-1 font-display">3</div>
+              <div className="text-sm text-red-400">Articles sous le seuil</div>
+            </Card>
+          </div>
+
+          {/* Graphiques */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="p-6 animate-fade-in-up" style={{animationDelay: '500ms'}}>
+              <h3 className="text-lg font-semibold text-gray-100 mb-6 font-display">Revenus mensuels</h3>
+              <ResponsiveContainer width="100%" height={300}>
+                <AreaChart data={revenusData}>
+                  <defs>
+                    <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#666666" stopOpacity={0.8}/>
+                      <stop offset="95%" stopColor="#666666" stopOpacity={0.1}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                  <XAxis dataKey="mois" stroke="#9CA3AF" />
+                  <YAxis stroke="#9CA3AF" />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#1F2937', border: '1px solid #374151', borderRadius: '0.5rem' }}
+                    labelStyle={{ color: '#F3F4F6' }}
+                  />
+                  <Area type="monotone" dataKey="revenus" stroke="#666666" fillOpacity={1} fill="url(#colorRevenue)" strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </Card>
+
+            <Card className="p-6 animate-fade-in-up" style={{animationDelay: '600ms'}}>
+              <h3 className="text-lg font-semibold text-gray-100 mb-6 font-display">Répartition des ventes</h3>
+              <ResponsiveContainer width="100%" height={300}>
+                <PieChart>
+                  <Pie
+                    data={categoriesData}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    outerRadius={100}
+                    fill="#8884d8"
+                    dataKey="value"
+                  >
+                    {categoriesData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#1F2937', border: '1px solid #374151', borderRadius: '0.5rem' }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </Card>
+          </div>
+
+          {/* Activités récentes */}
+          <Card className="p-6 animate-fade-in-up" style={{animationDelay: '700ms'}}>
+            <h3 className="text-lg font-semibold text-gray-100 mb-4 font-display">Activités récentes</h3>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-700/50 transition-colors">
+                <div className="flex items-center gap-3">
+                  <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                  <div>
+                    <div className="text-sm text-gray-100">Nouvelle commande reçue</div>
+                    <div className="text-xs text-gray-400">Centre des congrès - 12 340 $</div>
+                  </div>
+                </div>
+                <span className="text-xs text-gray-400">il y a 5 min</span>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-700/50 transition-colors">
+                <div className="flex items-center gap-3">
+                  <div className="w-2 h-2 bg-blue-400 rounded-full"></div>
+                  <div>
+                    <div className="text-sm text-gray-100">Soumission acceptée</div>
+                    <div className="text-xs text-gray-400">Hôtel Château Laurier - Mariage</div>
+                  </div>
+                </div>
+                <span className="text-xs text-gray-400">il y a 1h</span>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-700/50 transition-colors">
+                <div className="flex items-center gap-3">
+                  <div className="w-2 h-2 bg-yellow-400 rounded-full"></div>
+                  <div>
+                    <div className="text-sm text-gray-100">Stock faible détecté</div>
+                    <div className="text-xs text-gray-400">Poulet poitrine - 3.5 kg restants</div>
+                  </div>
+                </div>
+                <span className="text-xs text-gray-400">il y a 2h</span>
+              </div>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    // Liste des clients
+    function ClientsList({ onSelect, onEdit }) {
+      const [searchTerm, setSearchTerm] = React.useState("");
+
+      const filteredClients = mockClients.filter(client =>
+        client.nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        client.email.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <h2 className="text-2xl font-bold text-gray-100 font-display">Clients</h2>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="text"
+                placeholder="Rechercher un client..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-500 focus:ring-2 focus:ring-[#000000] focus:border-transparent w-full sm:w-64"
+              />
+              <Button onClick={() => {}}>
+                <span className="flex items-center gap-2">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  </svg>
+                  Nouveau client
+                </span>
+              </Button>
+            </div>
+          </div>
+
+          <Card>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-700/50">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Nom</th>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display hidden md:table-cell">Email</th>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display hidden lg:table-cell">Type</th>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Statut</th>
+                    <th className="px-6 py-4 text-right text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-700">
+                  {filteredClients.map((client, index) => (
+                    <tr
+                      key={client.id}
+                      onClick={() => onSelect(client.id)}
+                      className="hover:bg-gray-700/30 cursor-pointer transition-colors animate-fade-in"
+                      style={{animationDelay: `${index * 50}ms`}}
+                    >
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-100">{client.nom}</div>
+                        <div className="text-xs text-gray-400 md:hidden">{client.email}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300 hidden md:table-cell">{client.email}</td>
+                      <td className="px-6 py-4 whitespace-nowrap hidden lg:table-cell">
+                        <Badge variant={client.type === 'B2B' ? 'info' : 'default'}>{client.type}</Badge>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge variant={client.statut === 'VIP' ? 'warning' : 'success'}>{client.statut}</Badge>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onEdit(client.id); }}
+                          className="text-gray-400 hover:text-gray-100 transition-colors"
+                        >
+                          Modifier
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    // Détail client
+    function ClientDetail({ clientId, onBack, onEdit, onViewCommandes }) {
+      const client = mockClients.find(c => c.id === clientId);
+      if (!client) return <div>Client non trouvé</div>;
+
+      const clientCommandes = mockCommandes.filter(c => c.clientId === clientId).slice(0, 3);
+
+      return (
+        <div className="space-y-6 animate-fade-in">
+          <BackButton onClick={onBack} label="Retour aux clients" />
+
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-100 font-display">{client.nom}</h1>
+              <p className="text-gray-400 mt-1">{client.email}</p>
+            </div>
+            <div className="flex gap-3">
+              <Button onClick={() => onEdit(client.id)}>Modifier</Button>
+              <Button variant="outline">Supprimer</Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="p-6">
+              <h3 className="font-semibold mb-4 text-gray-100 font-display">Informations de contact</h3>
+              <dl className="space-y-3">
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Téléphone</dt>
+                  <dd className="text-sm text-gray-100 font-medium">{client.telephone}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Adresse</dt>
+                  <dd className="text-sm text-gray-100 font-medium">{client.adresse}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Type de client</dt>
+                  <dd><Badge variant={client.type === 'B2B' ? 'info' : 'default'}>{client.type}</Badge></dd>
+                </div>
+                {client.creditLimite && (
+                  <div className="flex justify-between">
+                    <dt className="text-sm text-gray-400">Limite de crédit</dt>
+                    <dd className="text-sm text-gray-100 font-medium">{client.creditLimite} $</dd>
+                  </div>
+                )}
+              </dl>
+            </Card>
+
+            <Card className="p-6">
+              <h3 className="font-semibold mb-4 text-gray-100 font-display">Statistiques</h3>
+              <dl className="space-y-3">
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Total des achats</dt>
+                  <dd className="text-sm text-gray-100 font-medium">{client.totalAchats?.toLocaleString()} $</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Nombre de commandes</dt>
+                  <dd className="text-sm text-gray-100 font-medium">{clientCommandes.length}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Statut</dt>
+                  <dd><Badge variant={client.statut === 'VIP' ? 'warning' : 'success'}>{client.statut}</Badge></dd>
+                </div>
+                {client.allergens && (
+                  <div className="flex justify-between">
+                    <dt className="text-sm text-gray-400">Allergènes</dt>
+                    <dd className="flex gap-2 flex-wrap">
+                      {client.allergens.map((a, i) => (
+                        <Badge key={i} variant="error">{a}</Badge>
+                      ))}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </Card>
+          </div>
+
+          <Card className="p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-semibold text-gray-100 font-display">Commandes récentes</h3>
+              <button
+                onClick={onViewCommandes}
+                className="text-sm text-[#666666] hover:text-gray-300 transition-colors flex items-center gap-1"
+              >
+                Voir toutes les commandes
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+            <div className="space-y-3">
+              {clientCommandes.map(commande => (
+                <div key={commande.id} className="flex items-center justify-between p-4 bg-gray-700/30 rounded-lg hover:bg-gray-700/50 transition-colors">
+                  <div>
+                    <div className="font-medium text-gray-100">Commande #{commande.id}</div>
+                    <div className="text-sm text-gray-400">{commande.date} - {commande.items} articles</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-medium text-gray-100">{commande.montant} $</div>
+                    <Badge variant={commande.statut === 'Livrée' ? 'success' : 'warning'}>{commande.statut}</Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    // Édition client
+    function ClientEdit({ clientId, onBack, onSave }) {
+      const client = mockClients.find(c => c.id === clientId) || {
+        nom: '', email: '', telephone: '', adresse: '', type: 'B2C'
+      };
+
+      const [formData, setFormData] = React.useState(client);
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        onSave(formData);
+      };
+
+      return (
+        <div className="space-y-6 animate-fade-in">
+          <BackButton onClick={onBack} label="Annuler" />
+
+          <div>
+            <h1 className="text-3xl font-bold text-gray-100 font-display">
+              {clientId ? 'Modifier le client' : 'Nouveau client'}
+            </h1>
+          </div>
+
+          <Card className="p-6">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Input
+                  label="Nom du client"
+                  value={formData.nom}
+                  onChange={(e) => setFormData({...formData, nom: e.target.value})}
+                  required
+                />
+                <Input
+                  label="Email"
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({...formData, email: e.target.value})}
+                  required
+                />
+                <Input
+                  label="Téléphone"
+                  value={formData.telephone}
+                  onChange={(e) => setFormData({...formData, telephone: e.target.value})}
+                  required
+                />
+                <Select
+                  label="Type de client"
+                  value={formData.type}
+                  onChange={(e) => setFormData({...formData, type: e.target.value})}
+                  options={[
+                    { value: 'B2C', label: 'Particulier (B2C)' },
+                    { value: 'B2B', label: 'Entreprise (B2B)' }
+                  ]}
+                  required
+                />
+              </div>
+
+              <Input
+                label="Adresse"
+                value={formData.adresse}
+                onChange={(e) => setFormData({...formData, adresse: e.target.value})}
+              />
+
+              {formData.type === 'B2B' && (
+                <Input
+                  label="Limite de crédit"
+                  type="number"
+                  value={formData.creditLimite || ''}
+                  onChange={(e) => setFormData({...formData, creditLimite: e.target.value})}
+                />
+              )}
+
+              <div className="flex gap-3 justify-end pt-4">
+                <Button variant="outline" onClick={onBack}>Annuler</Button>
+                <Button type="submit">Enregistrer</Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      );
+    }
+
+    // Liste des commandes d'un client (Niveau 3)
+    function CommandesList({ clientId, onBack, onSelect }) {
+      const client = mockClients.find(c => c.id === clientId);
+      const clientCommandes = mockCommandes.filter(c => c.clientId === clientId);
+
+      return (
+        <div className="space-y-6 animate-fade-in">
+          <BackButton onClick={onBack} label={`Retour à ${client?.nom}`} />
+
+          <div>
+            <h1 className="text-3xl font-bold text-gray-100 font-display">Commandes de {client?.nom}</h1>
+            <p className="text-gray-400 mt-1">{clientCommandes.length} commandes trouvées</p>
+          </div>
+
+          <Card>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-700/50">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display"># Commande</th>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Date</th>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display hidden md:table-cell">Articles</th>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Statut</th>
+                    <th className="px-6 py-4 text-right text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Montant</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-700">
+                  {clientCommandes.map((commande, index) => (
+                    <tr
+                      key={commande.id}
+                      onClick={() => onSelect(commande.id)}
+                      className="hover:bg-gray-700/30 cursor-pointer transition-colors animate-fade-in"
+                      style={{animationDelay: `${index * 50}ms`}}
+                    >
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-100">#{commande.id}</div>
+                        <div className="text-xs text-gray-400 md:hidden">{commande.items} articles</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{commande.date}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300 hidden md:table-cell">{commande.items} articles</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge variant={
+                          commande.statut === 'Livrée' ? 'success' :
+                          commande.statut === 'En préparation' ? 'warning' :
+                          commande.statut === 'Confirmée' ? 'info' : 'default'
+                        }>
+                          {commande.statut}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-100">{commande.montant} $</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    // Détail commande (Niveau 4)
+    function CommandeDetail({ clientId, commandeId, onBack, onEdit }) {
+      const client = mockClients.find(c => c.id === clientId);
+      const commande = mockCommandes.find(c => c.id === commandeId);
+      const articles = mockArticlesCommande.filter(a => a.commandeId === commandeId);
+
+      if (!commande) return <div>Commande non trouvée</div>;
+
+      return (
+        <div className="space-y-6 animate-fade-in">
+          <BackButton onClick={onBack} label={`Retour aux commandes de ${client?.nom}`} />
+
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-100 font-display">Commande #{commande.id}</h1>
+              <p className="text-gray-400 mt-1">{client?.nom} - {commande.date}</p>
+            </div>
+            <div className="flex gap-3">
+              <Button onClick={() => onEdit()}>Modifier</Button>
+              <Button variant="outline">Imprimer</Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="p-6 lg:col-span-2">
+              <h3 className="font-semibold mb-4 text-gray-100 font-display">Articles commandés</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="border-b border-gray-700">
+                    <tr>
+                      <th className="pb-3 text-left text-sm font-medium text-gray-400">Article</th>
+                      <th className="pb-3 text-center text-sm font-medium text-gray-400">Qté</th>
+                      <th className="pb-3 text-right text-sm font-medium text-gray-400">Prix unit.</th>
+                      <th className="pb-3 text-right text-sm font-medium text-gray-400">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-700/50">
+                    {articles.map(article => (
+                      <tr key={article.id}>
+                        <td className="py-3 text-sm text-gray-100">{article.nom}</td>
+                        <td className="py-3 text-sm text-gray-100 text-center">{article.quantite}</td>
+                        <td className="py-3 text-sm text-gray-100 text-right">{article.prixUnitaire} $</td>
+                        <td className="py-3 text-sm text-gray-100 text-right font-medium">{article.total} $</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="border-t border-gray-700">
+                    <tr>
+                      <td colSpan="3" className="pt-3 text-right font-semibold text-gray-100">Total</td>
+                      <td className="pt-3 text-right text-xl font-bold text-gray-100">{commande.montant} $</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </Card>
+
+            <Card className="p-6">
+              <h3 className="font-semibold mb-4 text-gray-100 font-display">Détails de la commande</h3>
+              <dl className="space-y-3">
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Statut</dt>
+                  <dd>
+                    <Badge variant={
+                      commande.statut === 'Livrée' ? 'success' :
+                      commande.statut === 'En préparation' ? 'warning' :
+                      commande.statut === 'Confirmée' ? 'info' : 'default'
+                    }>
+                      {commande.statut}
+                    </Badge>
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Type</dt>
+                  <dd className="text-sm text-gray-100 font-medium">{commande.type}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Date</dt>
+                  <dd className="text-sm text-gray-100 font-medium">{commande.date}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-sm text-gray-400">Nombre d'articles</dt>
+                  <dd className="text-sm text-gray-100 font-medium">{commande.items}</dd>
+                </div>
+              </dl>
+            </Card>
+          </div>
+        </div>
+      );
+    }
+
+    // Édition commande (Niveau 5)
+    function CommandeEdit({ clientId, commandeId, onBack }) {
+      const client = mockClients.find(c => c.id === clientId);
+      const commande = mockCommandes.find(c => c.id === commandeId);
+
+      return (
+        <div className="space-y-6 animate-fade-in">
+          <BackButton onClick={onBack} label="Annuler" />
+
+          <div>
+            <h1 className="text-3xl font-bold text-gray-100 font-display">Modifier la commande #{commandeId}</h1>
+            <p className="text-gray-400 mt-1">{client?.nom}</p>
+          </div>
+
+          <Card className="p-6">
+            <form className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Select
+                  label="Statut"
+                  value={commande?.statut}
+                  options={[
+                    { value: 'En attente', label: 'En attente' },
+                    { value: 'Confirmée', label: 'Confirmée' },
+                    { value: 'En préparation', label: 'En préparation' },
+                    { value: 'Livrée', label: 'Livrée' }
+                  ]}
+                  required
+                />
+                <Input
+                  label="Date de livraison"
+                  type="date"
+                  value={commande?.date}
+                  required
+                />
+              </div>
+
+              <div className="pt-4 border-t border-gray-700">
+                <h3 className="font-semibold mb-4 text-gray-100 font-display">Articles de la commande</h3>
+                <p className="text-sm text-gray-400 mb-4">Modifiez les quantités ou ajoutez de nouveaux articles</p>
+                {/* Ici on ajouterait la gestion des articles */}
+              </div>
+
+              <div className="flex gap-3 justify-end pt-4">
+                <Button variant="outline" onClick={onBack}>Annuler</Button>
+                <Button type="submit">Enregistrer les modifications</Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      );
+    }
+
+    // Liste des demandes
+    function DemandesList() {
+      const [filterStatut, setFilterStatut] = React.useState("");
+
+      const filteredDemandes = filterStatut
+        ? mockDemandes.filter(d => d.statut === filterStatut)
+        : mockDemandes;
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <h2 className="text-2xl font-bold text-gray-100 font-display">Demandes et Soumissions</h2>
+            <div className="flex gap-3">
+              <select
+                value={filterStatut}
+                onChange={(e) => setFilterStatut(e.target.value)}
+                className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 focus:ring-2 focus:ring-[#000000]"
+              >
+                <option value="">Tous les statuts</option>
+                <option value="Nouvelle">Nouvelle</option>
+                <option value="En traitement">En traitement</option>
+                <option value="En attente client">En attente client</option>
+                <option value="Fermée">Fermée</option>
+              </select>
+            </div>
+          </div>
+
+          <Card>
+            <div className="divide-y divide-gray-700">
+              {filteredDemandes.map((demande, index) => (
+                <div
+                  key={demande.id}
+                  className="p-6 hover:bg-gray-700/30 transition-colors cursor-pointer animate-fade-in"
+                  style={{animationDelay: `${index * 50}ms`}}
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <h3 className="font-semibold text-gray-100">{demande.client}</h3>
+                        <Badge variant={demande.priorite === 'Haute' ? 'error' : demande.priorite === 'Normale' ? 'warning' : 'default'}>
+                          {demande.priorite}
+                        </Badge>
+                        <Badge>{demande.type}</Badge>
+                      </div>
+                      <p className="text-gray-300 mb-2">{demande.sujet}</p>
+                      <div className="flex flex-wrap gap-4 text-sm text-gray-400">
+                        <span className="flex items-center gap-1">
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                          </svg>
+                          {demande.source}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                          {demande.date}
+                        </span>
+                        {demande.assigne && (
+                          <span className="flex items-center gap-1">
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                            </svg>
+                            {demande.assigne}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Badge variant={
+                        demande.statut === 'Nouvelle' ? 'error' :
+                        demande.statut === 'En traitement' ? 'warning' :
+                        demande.statut === 'En attente client' ? 'info' : 'success'
+                      }>
+                        {demande.statut}
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    // Liste des recettes
+    function RecettesList({ onSelect }) {
+      const [searchTerm, setSearchTerm] = React.useState("");
+      const [filterCategorie, setFilterCategorie] = React.useState("");
+
+      const filteredRecettes = mockRecettes.filter(recette =>
+        (recette.nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
+         recette.categorie.toLowerCase().includes(searchTerm.toLowerCase())) &&
+        (!filterCategorie || recette.categorie === filterCategorie)
+      );
+
+      const categories = [...new Set(mockRecettes.map(r => r.categorie))];
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <h2 className="text-2xl font-bold text-gray-100 font-display">Recettes et Production</h2>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="text"
+                placeholder="Rechercher une recette..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-500 focus:ring-2 focus:ring-[#000000] w-full sm:w-64"
+              />
+              <select
+                value={filterCategorie}
+                onChange={(e) => setFilterCategorie(e.target.value)}
+                className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 focus:ring-2 focus:ring-[#000000]"
+              >
+                <option value="">Toutes les catégories</option>
+                {categories.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+              <Button>Nouvelle recette</Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredRecettes.map((recette, index) => (
+              <Card
+                key={recette.id}
+                className="p-6 hover:shadow-2xl transition-all cursor-pointer transform hover:scale-105 animate-fade-in-up"
+                style={{animationDelay: `${index * 100}ms`}}
+                onClick={() => onSelect(recette.id)}
+              >
+                <div className="flex items-start justify-between mb-4">
+                  <h3 className="font-semibold text-gray-100 text-lg font-display">{recette.nom}</h3>
+                  <Badge variant="success">{recette.marge}%</Badge>
+                </div>
+
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between text-gray-300">
+                    <span>Coût de revient</span>
+                    <span className="font-medium text-gray-100">{recette.cout} $</span>
+                  </div>
+                  <div className="flex justify-between text-gray-300">
+                    <span>Prix de vente</span>
+                    <span className="font-medium text-gray-100">{recette.prix} $</span>
+                  </div>
+                  <div className="flex justify-between text-gray-300">
+                    <span>Temps préparation</span>
+                    <span className="font-medium text-gray-100">{recette.temps} min</span>
+                  </div>
+                </div>
+
+                {recette.allergens && recette.allergens.length > 0 && (
+                  <div className="mt-4 pt-4 border-t border-gray-700">
+                    <p className="text-xs text-gray-400 mb-2">Allergènes</p>
+                    <div className="flex flex-wrap gap-1">
+                      {recette.allergens.map((a, i) => (
+                        <Badge key={i} variant="error">{a}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // Liste inventaire
+    function InventaireList() {
+      const [searchTerm, setSearchTerm] = React.useState("");
+      const [filterCategorie, setFilterCategorie] = React.useState("");
+      const [showCritique, setShowCritique] = React.useState(false);
+
+      const filteredInventaire = mockInventaire.filter(item => {
+        const matchSearch = item.nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          item.sku.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchCategorie = !filterCategorie || item.categorie === filterCategorie;
+        const matchCritique = !showCritique || item.stock <= item.seuil;
+        return matchSearch && matchCategorie && matchCritique;
+      });
+
+      const categories = [...new Set(mockInventaire.map(i => i.categorie))];
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <h2 className="text-2xl font-bold text-gray-100 font-display">Inventaire et Traçabilité</h2>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="text"
+                placeholder="Rechercher un article..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-500 focus:ring-2 focus:ring-[#000000] w-full sm:w-64"
+              />
+              <select
+                value={filterCategorie}
+                onChange={(e) => setFilterCategorie(e.target.value)}
+                className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 focus:ring-2 focus:ring-[#000000]"
+              >
+                <option value="">Toutes les catégories</option>
+                {categories.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+              <Button
+                variant={showCritique ? "secondary" : "ghost"}
+                onClick={() => setShowCritique(!showCritique)}
+              >
+                Stock critique
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <Card className="p-4">
+              <div className="text-sm text-gray-400 mb-1">Valeur totale</div>
+              <div className="text-2xl font-bold text-gray-100 font-display">12 450 $</div>
+            </Card>
+            <Card className="p-4">
+              <div className="text-sm text-gray-400 mb-1">Articles en stock</div>
+              <div className="text-2xl font-bold text-gray-100 font-display">{mockInventaire.length}</div>
+            </Card>
+            <Card className="p-4">
+              <div className="text-sm text-gray-400 mb-1">Alertes actives</div>
+              <div className="text-2xl font-bold text-red-400 font-display">3</div>
+            </Card>
+          </div>
+
+          <Card>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-700/50">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Article</th>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display">SKU</th>
+                    <th className="px-6 py-4 text-center text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Stock</th>
+                    <th className="px-6 py-4 text-center text-xs font-medium text-gray-300 uppercase tracking-wider font-display hidden lg:table-cell">Seuil</th>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display hidden md:table-cell">Lot</th>
+                    <th className="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Expiration</th>
+                    <th className="px-6 py-4 text-center text-xs font-medium text-gray-300 uppercase tracking-wider font-display">Statut</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-700">
+                  {filteredInventaire.map((item, index) => {
+                    const isCritique = item.stock <= item.seuil;
+                    const expirationDate = new Date(item.expiration);
+                    const daysUntilExpiry = Math.ceil((expirationDate - new Date()) / (1000 * 60 * 60 * 24));
+                    const isExpiringSoon = daysUntilExpiry <= 7;
+
+                    return (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-gray-700/30 transition-colors animate-fade-in"
+                        style={{animationDelay: `${index * 50}ms`}}
+                      >
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-medium text-gray-100">{item.nom}</div>
+                          <div className="text-xs text-gray-400">{item.categorie}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{item.sku}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          <span className={`text-sm font-medium ${isCritique ? 'text-red-400' : 'text-gray-100'}`}>
+                            {item.stock} {item.unite}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-400 hidden lg:table-cell">
+                          {item.seuil} {item.unite}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300 hidden md:table-cell">{item.lot}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className={`text-sm ${isExpiringSoon ? 'text-yellow-400' : 'text-gray-300'}`}>
+                            {item.expiration}
+                          </div>
+                          {isExpiringSoon && (
+                            <div className="text-xs text-yellow-400">{daysUntilExpiry}j restants</div>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          {isCritique ? (
+                            <Badge variant="error">Critique</Badge>
+                          ) : isExpiringSoon ? (
+                            <Badge variant="warning">Expire</Badge>
+                          ) : (
+                            <Badge variant="success">OK</Badge>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    // Liste événements
+    function EvenementsList({ onSelect }) {
+      const [viewMode, setViewMode] = React.useState('list'); // 'list' ou 'calendar'
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <h2 className="text-2xl font-bold text-gray-100 font-display">Événements</h2>
+            <div className="flex gap-3">
+              <Button
+                variant={viewMode === 'list' ? 'primary' : 'ghost'}
+                onClick={() => setViewMode('list')}
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </Button>
+              <Button
+                variant={viewMode === 'calendar' ? 'primary' : 'ghost'}
+                onClick={() => setViewMode('calendar')}
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </Button>
+              <Button>Nouvel événement</Button>
+            </div>
+          </div>
+
+          {viewMode === 'list' ? (
+            <div className="space-y-4">
+              {mockEvenements.map((event, index) => {
+                const client = mockClients.find(c => c.id === event.clientId);
+
+                return (
+                  <Card
+                    key={event.id}
+                    className="p-6 hover:shadow-2xl transition-shadow cursor-pointer animate-fade-in-up"
+                    style={{animationDelay: `${index * 100}ms`}}
+                    onClick={() => onSelect(event.id)}
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h3 className="font-semibold text-gray-100 text-lg font-display">{event.nom}</h3>
+                          <Badge variant={event.statut === 'Confirmé' ? 'success' : 'warning'}>
+                            {event.statut}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap gap-4 text-sm text-gray-300">
+                          <span className="flex items-center gap-1">
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                            </svg>
+                            {client?.nom}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            {event.date}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            {event.heure}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                            </svg>
+                            {event.convives} convives
+                          </span>
+                        </div>
+                        <div className="mt-2 text-sm text-gray-400">
+                          <span className="flex items-center gap-1">
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                            {event.lieu}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <div className="text-2xl font-bold text-gray-100 font-display">{event.montant.toLocaleString()} $</div>
+                        <div className="text-sm text-gray-400 mt-1">{event.type}</div>
+                        <div className="text-sm text-gray-400">Resp: {event.responsable}</div>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            <Card className="p-6">
+              <p className="text-gray-400">Vue calendrier en cours de développement...</p>
+            </Card>
+          )}
+        </div>
+      );
+    }
+
+    // ============================================================
+    // APPLICATION PRINCIPALE
+    // ============================================================
+
+    function App() {
+      // État de navigation avec 5 niveaux
+      const [view, setView] = React.useState({
+        screen: 'list',        // 'list' | 'detail' | 'sublist' | 'subdetail' | 'subedit' | 'edit'
+        entityType: null,      // 'client' | 'facture' | 'commande' etc.
+        entityId: null,        // ID de l'entité principale
+        subEntityType: null,   // 'commande' | 'article' | 'tache' etc.
+        subEntityId: null,     // ID de la sous-entité
+      });
+
+      // Navigation
+      const [activeTab, setActiveTab] = React.useState('dashboard');
+      const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+
+      // Fonctions de navigation 5 NIVEAUX
+      const goToList = (type) => setView({
+        screen: 'list', entityType: type, entityId: null, subEntityType: null, subEntityId: null
+      });
+
+      const goToDetail = (type, id) => setView({
+        screen: 'detail', entityType: type, entityId: id, subEntityType: null, subEntityId: null
+      });
+
+      const goToSubList = (parentType, parentId, subType) => setView({
+        screen: 'sublist', entityType: parentType, entityId: parentId, subEntityType: subType, subEntityId: null
+      });
+
+      const goToEdit = (type, id) => setView({
+        screen: 'edit', entityType: type, entityId: id, subEntityType: null, subEntityId: null
+      });
+
+      const goToSubDetail = (parentType, parentId, subType, subId) => setView({
+        screen: 'subdetail', entityType: parentType, entityId: parentId, subEntityType: subType, subEntityId: subId
+      });
+
+      const goToSubEdit = (parentType, parentId, subType, subId) => setView({
+        screen: 'subedit', entityType: parentType, entityId: parentId, subEntityType: subType, subEntityId: subId
+      });
+
+      const navigation = [
+        { id: 'dashboard', label: 'Tableau de bord', icon: (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+        )},
+        { id: 'demandes', label: 'Demandes', icon: (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        )},
+        { id: 'clients', label: 'Clients', icon: (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        )},
+        { id: 'recettes', label: 'Recettes', icon: (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        )},
+        { id: 'inventaire', label: 'Inventaire', icon: (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        )},
+        { id: 'evenements', label: 'Événements', icon: (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        )},
+        { id: 'employes', label: 'Employés', icon: (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+          </svg>
+        )},
+        { id: 'fournisseurs', label: 'Fournisseurs', icon: (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
+          </svg>
+        )}
+      ];
+
+      const handleTabClick = (tabId) => {
+        setActiveTab(tabId);
+        setIsMobileMenuOpen(false);
+        goToList(tabId); // Reset to list view when changing tabs
+      };
+
+      return (
+        <div className="min-h-screen bg-gray-900 flex">
+          {/* Sidebar Desktop */}
+          <aside className="hidden lg:flex lg:flex-col w-64 bg-gray-800 border-r border-gray-700">
+            <div className="flex items-center gap-3 px-6 py-6 border-b border-gray-700">
+              <img
+                src="https://lebangard.com/favicon-512x512.png"
+                alt="Le Bangard Inc."
+                className="w-10 h-10 rounded-lg"
+                onError={(e) => {
+                  e.target.src = "https://lebangard.com/favicon-192x192.png";
+                }}
+              />
+              <div>
+                <h1 className="text-xl font-bold text-gray-100 font-display">Le Bangard Inc.</h1>
+                <p className="text-xs text-gray-400">Système de gestion</p>
+              </div>
+            </div>
+
+            <nav className="flex-1 p-4 space-y-1">
+              {navigation.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => handleTabClick(item.id)}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
+                    activeTab === item.id
+                      ? 'bg-[#000000] text-white shadow-lg'
+                      : 'text-gray-300 hover:bg-gray-700 hover:text-gray-100'
+                  }`}
+                >
+                  {item.icon}
+                  <span className="font-medium font-display">{item.label}</span>
+                </button>
+              ))}
+            </nav>
+
+            <div className="p-4 border-t border-gray-700">
+              <button className="w-full flex items-center gap-3 px-4 py-3 text-gray-300 hover:bg-gray-700 hover:text-gray-100 rounded-lg transition-colors">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span className="font-medium">Paramètres</span>
+              </button>
+            </div>
+          </aside>
+
+          {/* Main Content */}
+          <div className="flex-1 flex flex-col">
+            {/* Header Mobile */}
+            <header className="bg-gray-800 border-b border-gray-700 px-4 py-4 flex items-center justify-between lg:hidden">
+              <div className="flex items-center gap-3">
+                <img
+                  src="https://lebangard.com/favicon-192x192.png"
+                  alt="Le Bangard Inc."
+                  className="w-8 h-8 rounded-lg"
+                />
+                <h1 className="text-lg font-bold text-gray-100 font-display">Le Bangard</h1>
+              </div>
+              <button
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="p-2 rounded-lg text-gray-300 hover:bg-gray-700"
+              >
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={isMobileMenuOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"} />
+                </svg>
+              </button>
+            </header>
+
+            {/* Mobile Menu */}
+            {isMobileMenuOpen && (
+              <nav className="lg:hidden bg-gray-800 border-b border-gray-700 p-4 space-y-1 animate-fade-in">
+                {navigation.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => handleTabClick(item.id)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
+                      activeTab === item.id
+                        ? 'bg-[#000000] text-white'
+                        : 'text-gray-300 hover:bg-gray-700 hover:text-gray-100'
+                    }`}
+                  >
+                    {item.icon}
+                    <span className="font-medium">{item.label}</span>
+                  </button>
+                ))}
+              </nav>
+            )}
+
+            {/* Main Content Area */}
+            <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+              {/* Dashboard */}
+              {activeTab === 'dashboard' && <Dashboard />}
+
+              {/* Demandes */}
+              {activeTab === 'demandes' && <DemandesList />}
+
+              {/* Clients - Navigation 5 niveaux */}
+              {activeTab === 'clients' && (
+                <>
+                  {/* Niveau 1 - Liste */}
+                  {view.screen === 'list' && (
+                    <ClientsList
+                      onSelect={(id) => goToDetail('client', id)}
+                      onEdit={(id) => goToEdit('client', id)}
+                    />
+                  )}
+
+                  {/* Niveau 2 - Détail */}
+                  {view.screen === 'detail' && view.entityType === 'client' && (
+                    <ClientDetail
+                      clientId={view.entityId}
+                      onBack={() => goToList('client')}
+                      onEdit={(id) => goToEdit('client', id)}
+                      onViewCommandes={() => goToSubList('client', view.entityId, 'commande')}
+                    />
+                  )}
+
+                  {/* Niveau 2.5 - Édition client */}
+                  {view.screen === 'edit' && view.entityType === 'client' && (
+                    <ClientEdit
+                      clientId={view.entityId}
+                      onBack={() => view.entityId ? goToDetail('client', view.entityId) : goToList('client')}
+                      onSave={() => view.entityId ? goToDetail('client', view.entityId) : goToList('client')}
+                    />
+                  )}
+
+                  {/* Niveau 3 - Sous-liste commandes */}
+                  {view.screen === 'sublist' && view.subEntityType === 'commande' && (
+                    <CommandesList
+                      clientId={view.entityId}
+                      onBack={() => goToDetail('client', view.entityId)}
+                      onSelect={(cmdId) => goToSubDetail('client', view.entityId, 'commande', cmdId)}
+                    />
+                  )}
+
+                  {/* Niveau 4 - Détail commande */}
+                  {view.screen === 'subdetail' && view.subEntityType === 'commande' && (
+                    <CommandeDetail
+                      clientId={view.entityId}
+                      commandeId={view.subEntityId}
+                      onBack={() => goToSubList('client', view.entityId, 'commande')}
+                      onEdit={() => goToSubEdit('client', view.entityId, 'commande', view.subEntityId)}
+                    />
+                  )}
+
+                  {/* Niveau 5 - Édition commande */}
+                  {view.screen === 'subedit' && view.subEntityType === 'commande' && (
+                    <CommandeEdit
+                      clientId={view.entityId}
+                      commandeId={view.subEntityId}
+                      onBack={() => goToSubDetail('client', view.entityId, 'commande', view.subEntityId)}
+                    />
+                  )}
+                </>
+              )}
+
+              {/* Recettes */}
+              {activeTab === 'recettes' && (
+                <RecettesList onSelect={(id) => console.log('Recette sélectionnée:', id)} />
+              )}
+
+              {/* Inventaire */}
+              {activeTab === 'inventaire' && <InventaireList />}
+
+              {/* Événements */}
+              {activeTab === 'evenements' && (
+                <EvenementsList onSelect={(id) => console.log('Événement sélectionné:', id)} />
+              )}
+
+              {/* Employés */}
+              {activeTab === 'employes' && (
+                <div className="space-y-6">
+                  <h2 className="text-2xl font-bold text-gray-100 font-display">Employés</h2>
+                  <Card className="p-6">
+                    <p className="text-gray-400">Module en cours de développement...</p>
+                  </Card>
+                </div>
+              )}
+
+              {/* Fournisseurs */}
+              {activeTab === 'fournisseurs' && (
+                <div className="space-y-6">
+                  <h2 className="text-2xl font-bold text-gray-100 font-display">Fournisseurs</h2>
+                  <Card className="p-6">
+                    <p className="text-gray-400">Module en cours de développement...</p>
+                  </Card>
+                </div>
+              )}
+            </main>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
